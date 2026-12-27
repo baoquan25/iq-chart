@@ -1,5 +1,5 @@
 {
-  "name": "vela-next",
+  "name": "iq-chart",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -9,7 +9,27 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.3",
+    "@lezer/highlight": "^1.2.5",
+    "@zag-js/core": "^1.42.0",
+    "@zag-js/dialog": "^1.42.0",
+    "@zag-js/listbox": "^1.42.0",
+    "@zag-js/menu": "^1.42.0",
+    "@zag-js/number-input": "^1.42.0",
+    "@zag-js/slider": "^1.42.0",
+    "@zag-js/switch": "^1.42.0",
+    "@zag-js/tabs": "^1.42.0",
+    "@zag-js/toggle-group": "^1.42.0",
+    "@zag-js/tooltip": "^1.42.0",
+    "@zag-js/vanilla": "^1.42.0",
+    "echarts": "^6.1.0",
+    "echarts-for-react": "^3.1.0",
     "next": "16.5.3",
+    "pinets": "^0.13.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
@@ -18,9 +38,20 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "eslint": "^10",
+    "eslint": "^10.17.0",
     "eslint-config-next": "16.5.3",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
+  },
+  "overrides": {
+    "eslint-plugin-import": {
+      "eslint": "$eslint"
+    },
+    "eslint-plugin-jsx-a11y": {
+      "eslint": "$eslint"
+    },
+    "eslint-plugin-react": {
+      "eslint": "$eslint"
+    }
   }
 }

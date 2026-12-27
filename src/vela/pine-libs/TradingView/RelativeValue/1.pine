@@ -1,0 +1,109 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © TradingView
+
+// @version=5
+library("RelativeValue")
+
+// RelativeValue Library
+// v1, 2023.06.09
+
+// This code was written using the recommendations from the Pine Script™ User Manual's Style Guide:
+//   https://www.tradingview.com/pine-script-docs/en/v5/writing/Style_guide.html
+
+
+
+//#region ———————————————————— Library functions
+
+
+// @type                A structure that encapsulates data collected since the last reset of the timeframe, along with their corresponding timestamps.
+// @field data          An array containing the data collected since the last timeframe reset.
+// @field times         An array containing the timestamps corresponding to each data entry in the `data` array.
+type collectedData
+	array<float> data
+	array<int>   times
+
+
+// @function            Adds a `value` to the `id` array, while removing its first value if the array size exceeds the specified `maxSize`.
+//                      Can be used as either a method or a function. 
+// @param id            (array<collectedData>) An array of collectedData objects.
+// @param maxSize       (simple int) The maximum size of the array. 
+// @param value         (series collectedData) The value of the element added to the end of the array.
+// @returns             (void) Function has no explicit return value. 
+method maintainArray(array<collectedData> id, simple int maxSize, series collectedData value) =>
+    id.push(value)
+    if id.size() > maxSize
+        id.shift()
+
+
+// @function            Calculates the average of all elements in the `data` field of every collectedData object present in the `id` array at a specified `timeOffset`. 
+//                      If the current index is greater than the last index of any past period, the last available value of that past period is used instead.
+//                      Can be used as either a method or a function. 
+// @param id            (array<collectedData>) An array with collectedData objects that reference the necessary data for the past X periods.
+// @param timeOffset    (series int) The time difference of the values to be compared.
+// @returns             (float) The average of the values at the specified time offset.
+method calcAverageByTime(array<collectedData> id, series int timeOffset) =>
+	float sum = 0.0
+	for eachItem in id
+		int   startTime = eachItem.times.first()
+		int   index     = eachItem.times.binary_search_leftmost(startTime + timeOffset)
+		float adjData   = eachItem.data.size() - 1 >= index ? eachItem.data.get(index) : eachItem.data.last()
+		sum += adjData
+	float result = sum / id.size()
+
+
+// @function            Calculates the cumulative sum of `source` since the last bar where `anchor` was `true`.
+// @param source        (series float) Source used for the calculation.
+// @param anchor        (series bool) The condition that triggers the reset of the calculation. The calculation is reset when `anchor` evaluates to `true`, and continues using the values accumulated since the previous reset when `anchor` is `false`.
+// @returns             (float) The cumulative sum of `source`.
+export calcCumulativeSeries(series float source, series bool anchor) =>
+    var float sum = 0.0
+    if anchor
+        sum := 0.0
+    sum += source
+    float result = sum
+
+
+// @function            Calculates the average of all `source` values that share the same time difference from the `anchor` as the current bar for the most recent `length` bars.
+// @param source        (series float) Source used for the calculation.
+// @param length        (simple int) The number of reset periods to consider for the average calculation of historical data.
+// @param anchor        (series bool) The condition that triggers the reset of the average calculation. The calculation is reset when `anchor` evaluates to `true`, and continues using the values accumulated since the previous reset when `anchor` is `false`.
+// @param isCumulative  (simple bool) If `true`, `source` values are accumulated until the next time `anchor` is `true`. Optional. The default is `true`.
+// @returns             (float) The average of the source series at the specified time difference.
+export averageAtTime(series float source, simple int length, series bool anchor, simple bool isCumulative = true) =>
+	var array<collectedData> historicalData = array.new<collectedData>()
+	var collectedData newData = collectedData.new(array.new<float>(), array.new<int>())
+    float src = isCumulative ? calcCumulativeSeries(source, anchor) : source
+	if anchor
+		historicalData.maintainArray(length, newData)
+		newData := collectedData.new(array.new<float>(), array.new<int>())
+	newData.times.push(time)
+	newData.data.push(src)
+	float result = calcAverageByTime(historicalData, time - newData.times.first())
+//#endregion
+
+
+
+//#region ———————————————————— Example Code
+
+color  TEAL  = color.new(color.teal, 50)
+color  RED   = color.new(color.red,  50)
+color  GRAY  = color.new(color.gray, 70)
+
+string TT_RT = "The timeframe for the period reset condition. Default is 'D'." 
+string TT_LI = "The number of periods in the average volume calculation. Default is 5."
+string TT_MI = "Choose between 'Cumulative' for a running total of volume since the last anchor point, or 'Regular' for non-cumulative volume. Default is 'Cumulative'"
+
+string resetTimeInput = input.timeframe("D", "		Anchor Timeframe",        tooltip = TT_RT)
+int    lengthInput    = input.int(5,         		"No. of periods to avg.", tooltip = TT_LI)
+string modeInput      = input.string("Cumulative", 	"Calculation Mode",       tooltip = TT_MI, options = ["Cumulative", "Regular"])
+
+bool   anchor         = timeframe.change(resetTimeInput)
+bool   isCumulative   = modeInput == "Cumulative"
+float  pastVolume     = averageAtTime(volume, lengthInput, anchor, isCumulative)
+float  currentVolume  = isCumulative ? calcCumulativeSeries(volume, anchor) : volume
+float  relativeValue  = currentVolume / pastVolume
+
+plot(pastVolume,    "Past Volume Avg", GRAY, 1, plot.style_columns)
+plot(currentVolume, "Current Volume",  close >= open ? TEAL : RED, 1, plot.style_columns)
+plot(relativeValue, "Relative Value",  currentVolume > pastVolume ? TEAL : RED, display = display.data_window)
+//#endregion

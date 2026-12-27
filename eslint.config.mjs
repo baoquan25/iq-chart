@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Source thư viện bên ngoài (vela, vela-ui), không lint theo quy tắc của app.
+    "src/vela/**",
   ]),
 ]);
 

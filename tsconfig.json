@@ -19,7 +19,17 @@
       }
     ],
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@luxalgo/vela": ["./src/vela/chart/index.ts"],
+      "@luxalgo/vela/plugin": ["./src/vela/chart/plugin.ts"],
+      "@luxalgo/vela/ui": ["./src/vela/chart/ui/index.ts"],
+      "@luxalgo/vela/widget": ["./src/vela/chart/widget/index.ts"],
+      "@luxalgo/vela/workspace": ["./src/vela/chart/workspace/index.ts"],
+      "@luxalgo/vela/providers/*": ["./src/vela/chart/data/providers/*/index.ts"],
+      "@luxalgo/vela/locales/*": ["./src/vela/chart/locales/*.ts"],
+      "@luxalgo/vela-pinets": ["./src/vela/pine/index.ts"],
+      "@luxalgo/vela-ui": ["./src/vela/ui/index.ts"],
+      "@luxalgo/vela-ui/*": ["./src/vela/ui/components/*", "./src/vela/ui/lib/*"]
     }
   },
   "include": [

@@ -1,4 +1,12 @@
 @import "tailwindcss";
+@source not "../../charting";
+
+/* Bố cục gọn của cửa sổ Pine trên điện thoại; điều kiện phải khớp `COMPACT_QUERY` (shared/use-media-query.ts). */
+@custom-variant compact {
+  @media (max-width: 639px), (pointer: coarse) and (max-width: 919px) {
+    @slot;
+  }
+}
 
 :root {
   --background: #ffffff;
@@ -8,7 +16,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-app);
   --font-mono: var(--font-geist-mono);
 }
 
@@ -22,5 +30,123 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-app), sans-serif;
+}
+
+/*
+ * Cửa sổ Pine không có bảng màu riêng: nó kế thừa token của chart (--bg, --fg, --fg-bright,
+ * --fg-muted, --border, --hover, --accent, --profit, --loss) từ `data-theme` của VelaChart,
+ * nên đổi theme hay màu nền chart là cửa sổ Pine đổi theo. Ở đây chỉ tính các biến chart
+ * không có, từ chính các token đó. Trading Terminal cũng mang class này để dùng chung bảng màu.
+ */
+.pine-panel {
+  --panel: var(--bg);
+  --bar: var(--surface-elev);
+  /* Dòng đang chọn và ô phím tắt: lớp phủ nhạt của màu chữ lên nền. */
+  --surface: color-mix(in srgb, var(--fg) 7%, transparent);
+  --line-active: var(--accent-bright);
+  /* Màu cú pháp cho nền tối; nền sáng ở khối `data-scheme="light"` bên dưới. */
+  --syn-comment: #6a9955;
+  --syn-keyword: #c586c0;
+  --syn-string: #ce9178;
+  --syn-number: #b5cea8;
+  --syn-constant: #569cd6;
+  --syn-type: #4ec9b0;
+  --syn-function: #dcdcaa;
+  --syn-variable: #9cdcfe;
+  /* Báo cáo backtest: rãnh và nút trượt của nút chọn nhiều mục, hộp chú giải tối. */
+  --seg-track: color-mix(in srgb, var(--fg) 6%, transparent);
+  --seg-thumb: var(--bg);
+  --tip-bg: #1e222d;
+  --tip-fg: #ffffff;
+  --tip-muted: #b2b5be;
+  /* Hoà vốn: vàng hổ phách, tách khỏi cặp lãi/lỗ. */
+  --even: #f5a623;
+}
+[data-scheme="dark"] .pine-panel {
+  --seg-thumb: color-mix(in srgb, var(--fg) 14%, var(--bg));
+  --tip-bg: #363a45;
+}
+/* `data-scheme` do VelaChart đặt theo độ sáng thật của nền chart, vì theme tuỳ chỉnh không có id "light". */
+[data-scheme="light"] .pine-panel {
+  --syn-comment: #008000;
+  --syn-keyword: #af00db;
+  --syn-string: #a31515;
+  --syn-number: #098658;
+  --syn-constant: #0000ff;
+  --syn-type: #267f99;
+  --syn-function: #795e26;
+  --syn-variable: #001080;
+}
+
+/* Màn hình cảm ứng: iOS tự phóng to trang khi focus vào ô nhập có chữ nhỏ hơn 16px, nên khung
+   soạn và ô nhập trong cửa sổ Pine dùng 16px. Thêm `.cm-editor` để thắng theme của CodeMirror. */
+@media (pointer: coarse) {
+  .pine-panel .cm-editor .cm-scroller {
+    font-size: 16px;
+    line-height: 22px;
+  }
+  /* Một dòng trống phía trên dòng 1 theo `line-height` 22px của màn hình cảm ứng. */
+  .pine-panel .cm-editor .cm-content {
+    padding-top: 22px;
+  }
+  .pine-panel input {
+    font-size: 16px;
+  }
+}
+
+/* Thanh cuộn kiểu VS Code: vuông, không nền, luôn hiện khi nội dung dài hơn khung. */
+.pine-panel ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.pine-panel ::-webkit-scrollbar-track,
+.pine-panel ::-webkit-scrollbar-corner {
+  background: transparent;
+}
+.pine-panel ::-webkit-scrollbar-thumb {
+  min-height: 40px;
+  background: rgb(121 121 121 / 0.4);
+}
+.pine-panel ::-webkit-scrollbar-thumb:hover {
+  background: rgb(121 121 121 / 0.65);
+}
+.pine-panel ::-webkit-scrollbar-thumb:active {
+  background: rgb(150 150 150 / 0.75);
+}
+/* Thanh cuộn dọc của khung soạn code luôn hiện (ở mép phải, ngoài cùng, cạnh minimap), không đợi rê chuột. */
+/* Thanh cuộn của khung soạn code rộng 14px (các vùng cuộn khác 6px); `SCROLLBAR` trong editor/minimap.ts phải khớp số này. */
+.pine-panel .cm-scroller::-webkit-scrollbar {
+  width: 14px;
+  height: 14px;
+}
+/* Rãnh bắt đầu từ dòng 1: bỏ qua dòng trống ở đầu khung (19px, bằng padding-top của `.cm-content`). */
+.pine-panel .cm-scroller::-webkit-scrollbar-track {
+  margin-top: 19px;
+}
+@media (pointer: coarse) {
+  .pine-panel .cm-scroller::-webkit-scrollbar-track {
+    margin-top: 22px;
+  }
+}
+/* Trong suốt hơn các thanh cuộn khác: độ mờ 20% (rê chuột 35%, đang kéo 45%), cho cả thanh dọc lẫn ngang. */
+.pine-panel .cm-scroller::-webkit-scrollbar-thumb {
+  background: rgb(121 121 121 / 0.2);
+}
+.pine-panel .cm-scroller::-webkit-scrollbar-thumb:hover {
+  background: rgb(121 121 121 / 0.35);
+}
+.pine-panel .cm-scroller::-webkit-scrollbar-thumb:active {
+  background: rgb(150 150 150 / 0.45);
+}
+/* Firefox không hỗ trợ ::-webkit-scrollbar. */
+@supports not selector(::-webkit-scrollbar) {
+  /* Các hàng tab cố ý ẩn thanh cuộn thì giữ nguyên. */
+  .pine-panel *:not([class*="scrollbar-width:none"]) {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(121 121 121 / 0.4) transparent;
+  }
+  .pine-panel .cm-scroller {
+    scrollbar-color: rgb(121 121 121 / 0.2) transparent;
+  }
 }
