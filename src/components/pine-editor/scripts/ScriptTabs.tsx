@@ -100,7 +100,7 @@ export default function ScriptTabs({ scripts, consoles, compact, docked, onDockC
               {/* Nút đóng: luôn hiện ở tab đang mở, tab khác thì rê chuột vào mới hiện; màn hình cảm ứng không rê chuột được nên luôn hiện. */}
               <button
                 type="button"
-                className={`flex size-5 shrink-0 cursor-pointer items-center justify-center rounded hover:bg-(--hover) focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100 compact:size-7 ${
+                className={`flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-(--fg-muted) hover:bg-(--hover) hover:text-(--fg-bright) focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100 compact:size-7 ${
                   active ? "" : "opacity-0"
                 }`}
                 aria-label={tabs.length === 1 ? "Close" : `Close ${titleOf(item)}`}

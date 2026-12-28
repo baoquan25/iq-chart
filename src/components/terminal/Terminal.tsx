@@ -1,8 +1,11 @@
 "use client";
 
 import { Fragment, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import type { Workspace } from "@luxalgo/vela/workspace";
 import { MaximizeIcon, MinimizeIcon, RestoreUpIcon, UnmaximizeIcon } from "../shared/icons";
 import { MIN_CHART_HEIGHT, MIN_HEIGHT, TAB_BAR_HEIGHT, resolveActiveTab } from "./state";
+import { useChartStrip } from "./use-chart-strip";
 import type { TerminalController } from "./use-terminal";
 
 export interface TerminalTab {
@@ -17,6 +20,8 @@ export interface TerminalTab {
 }
 
 interface Props {
+  /** Chart mà terminal gắn vào bên dưới. */
+  workspace: Workspace;
   terminal: TerminalController;
   tabs: readonly TerminalTab[];
 }
@@ -32,12 +37,12 @@ const CONTROL =
  *
  * - Bấm một tab để mở; bấm lại tab đang mở để thu về chỉ còn hàng tab.
  * - Kéo mép trên để đổi chiều cao; kéo xuống hết thì thu nhỏ, kéo lên gần đỉnh thì phóng to.
- * - Phóng to: phủ cả khung chart (chart giữ nguyên bên dưới), nút bên phải trả về cỡ cũ.
+ * - Phóng to: phủ cả khung chart, trừ topbar (chart giữ nguyên bên dưới), nút bên phải trả về cỡ cũ.
  *
- * Phần tử cha phải là cột flex có chiều cao xác định; chart là phần tử `flex-1` đứng trước.
+ * Terminal nằm trong cột chart của Vela (`useChartStrip`), nên panel và sidebar bên phải không bị nó cắt ngang.
  */
-export default function Terminal({ terminal, tabs }: Props) {
-  const section = useRef<HTMLElement>(null);
+export default function Terminal({ workspace, terminal, tabs }: Props) {
+  const strip = useChartStrip(workspace);
   const content = useRef<HTMLDivElement>(null);
   const { mode, height } = terminal.state;
   const minimized = mode === "minimized";
@@ -47,17 +52,19 @@ export default function Terminal({ terminal, tabs }: Props) {
     tabs.map((tab) => tab.id),
   );
 
+  if (!strip) return null;
+  /** Chiều cao khung chart tính từ dưới topbar, gồm terminal. */
+  const shellHeight = strip.height;
 
   function resize(event: ReactPointerEvent<HTMLDivElement>) {
-    const parent = section.current?.parentElement;
-    if (event.button !== 0 || !parent) return;
+    if (event.button !== 0) return;
     event.preventDefault();
     const handle = event.currentTarget;
     const { clientY, pointerId } = event;
     const start = minimized ? 0 : (content.current?.clientHeight ?? 0);
     const startNormal = height;
     /** Cao hơn mức này thì chart còn quá thấp: chuyển sang phóng to. */
-    const maxNormal = parent.clientHeight - TAB_BAR_HEIGHT - MIN_CHART_HEIGHT;
+    const maxNormal = shellHeight - TAB_BAR_HEIGHT - MIN_CHART_HEIGHT;
     const move = (e: PointerEvent) => {
       const next = start + clientY - e.clientY;
       if (next <= 0 || next > maxNormal) {
@@ -77,16 +84,21 @@ export default function Terminal({ terminal, tabs }: Props) {
     handle.addEventListener("lostpointercapture", stop);
   }
 
-  return (
+  return createPortal(
     <section
-      ref={section}
       aria-label="Trading Terminal"
       // `pine-panel` mang theo các token màu và kiểu thanh cuộn chung (globals.css).
-      className={`pine-panel flex flex-col bg-(--bg) text-[12px] text-(--fg) ${
+      className={`pine-panel flex flex-col select-text bg-(--bg) text-[12px] text-(--fg) ${
         // Phóng to: z-35 như cửa sổ Pine, trên các lớp của chart, dưới hộp thoại (40) và menu (50) của Vela.
-        maximized ? "absolute inset-0 z-35" : "relative shrink-0 border-t border-(--border)"
+        maximized ? "absolute right-0 bottom-0 z-35" : "relative shrink-0 border-t border-(--border)"
       }`}
-      style={mode === "normal" ? { height: TAB_BAR_HEIGHT + height, maxHeight: `calc(100% - ${MIN_CHART_HEIGHT}px)` } : undefined}
+      style={
+        maximized
+          ? { width: strip.width, height: shellHeight }
+          : mode === "normal"
+            ? { height: TAB_BAR_HEIGHT + height, maxHeight: shellHeight - MIN_CHART_HEIGHT }
+            : undefined
+      }
     >
       <div
         role="separator"
@@ -162,6 +174,7 @@ export default function Terminal({ terminal, tabs }: Props) {
           </div>
         ))}
       </div>
-    </section>
+    </section>,
+    strip.element,
   );
 }

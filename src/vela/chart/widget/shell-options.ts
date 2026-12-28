@@ -53,7 +53,7 @@ export interface ShellOptions {
      *  the actions plugins register with `target: 'sidebar'`. `true` uses the default
      *  layout; `{ top, bottom }` lists the entries per section, top to bottom — panel
      *  ids (`'objects'`, `'dataWindow'`, a `registerSidePanel` id), sidebar action ids,
-     *  the `'panels'` and `'actions'` flow slots, and `'|'` for a separator. An
+     *  `'alerts'` (the bell, instead of the topbar's), the `'panels'` and `'actions'` flow slots, and `'|'` for a separator. An
      *  undeclared section keeps its default (`top: ['panels']`, `bottom: ['objects',
      *  'dataWindow', '|', 'actions']`). Desktop only: on the mobile layout the panels
      *  keep their rows in the three-dots menu and the sidebar actions join them. */

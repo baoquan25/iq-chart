@@ -29,7 +29,7 @@
       "@luxalgo/vela/locales/*": ["./src/vela/chart/locales/*.ts"],
       "@luxalgo/vela-pinets": ["./src/vela/pine/index.ts"],
       "@luxalgo/vela-ui": ["./src/vela/ui/index.ts"],
-      "@luxalgo/vela-ui/*": ["./src/vela/ui/components/*", "./src/vela/ui/lib/*"]
+      "@luxalgo/vela-ui/*": ["./src/vela/ui/components/*", "./src/vela/ui/lib/*", "./src/vela/agent/components/*", "./src/vela/agent/lib/*"]
     }
   },
   "include": [
@@ -40,5 +40,5 @@
     ".next/dev/types/**/*.ts",
     "**/*.mts"
   ],
-  "exclude": ["node_modules"]
+  "exclude": ["node_modules", "Vela"]
 }

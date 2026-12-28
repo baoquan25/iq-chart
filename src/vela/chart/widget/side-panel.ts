@@ -53,11 +53,13 @@ const CSS = css`@layer chrome {
     background: ${t.bg};
 }
 .panel-header[hidden] { display: none; }
+/* 7px above and below the 26px buttons, plus the border: 41px, the topbar's height, so the lines
+   under a full-height panel's header and the topbar beside it meet. */
 .panel-header {
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 10px 8px 10px 14px;
+    padding: 7px 8px 7px 14px;
     border-bottom: 1px solid ${t.border};
     font-size: 14px;
     font-weight: 600;

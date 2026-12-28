@@ -11,7 +11,7 @@ import { textOf } from '../core/i18n/text';
 import type { MessageLike, Translator } from '../core/i18n/types';
 import type { PanelChrome } from './panel-dock';
 import { widgetActions, type SidebarControl, type SidePanelButton, type WidgetActionDescriptor, type WidgetContext } from './contributions';
-import { composeSidebar, type SidebarComposition } from './sidebar-composition';
+import { composeSidebar, SIDEBAR_ALERTS, type SidebarComposition } from './sidebar-composition';
 import { css } from '@luxalgo/vela-ui/css';
 import { t } from '@luxalgo/vela-ui/t';
 
@@ -19,7 +19,7 @@ const TEXT = {
     sidebar: msg('sidebar.label', 'Sidebar'),
 } as const;
 
-export const SIDEBAR_WIDTH_PX = 44;
+export const SIDEBAR_WIDTH_PX = 50;
 
 const STYLE_ID = 'sidebar';
 const CSS = css`@layer chrome {
@@ -32,7 +32,8 @@ const CSS = css`@layer chrome {
     flex-direction: column;
     justify-content: space-between;
     gap: 12px;
-    padding: ${t.space[1]} 0;
+    /* Paddings and gaps here give the buttons the drawing toolbar's rhythm: 38px apart, 51px across a separator. */
+    padding: 11px 0;
     border-inline-start: 1px solid ${t.border.soft};
     color: ${t.fg.muted};
     overflow-y: auto;
@@ -42,9 +43,9 @@ const CSS = css`@layer chrome {
 }
 .sidebar::-webkit-scrollbar { display: none; }
 [data-layout='mobile'] .sidebar { display: none; }
-.sidebar-section, .sidebar-group { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.sidebar-section { gap: 6px; }
-.sidebar-sep { width: 20px; height: 1px; background: ${t.border}; }
+.sidebar-section, .sidebar-group { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.sidebar-section { gap: 8px; }
+.sidebar-sep { width: 25px; height: 1px; background: ${t.border}; }
 .sidebar-btn {
     all: unset;
     box-sizing: border-box;
@@ -52,17 +53,33 @@ const CSS = css`@layer chrome {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 32px;
-    height: 30px;
-    border-radius: ${t.radius.sm};
+    width: 34px;
+    height: 34px;
+    border-radius: 6px;
     cursor: pointer;
     color: ${t.fg.muted};
-    /* Icons draw at 1em: the drawing toolbar's 18px, so both rails read as one set. */
-    font-size: 18px;
+    /* Icons draw at 1em: the drawing toolbar's 28px. */
+    font-size: 28px;
+    transition: background ${t.dur.fast} ease, color ${t.dur.fast} ease, transform ${t.dur.fast} ease;
 }
+/* The drawing toolbar's glyphs show about 22px on their longer side. The built-in icons fill
+   their box less, so they take a bigger one to show as large. */
+.sidebar-btn[data-id='objects'] { font-size: 32.4px; }
+.sidebar-btn[data-id='${SIDEBAR_ALERTS}'] { font-size: 35.2px; }
+/* A 1.2px line on screen, like the topbar's, whatever grid the icon is drawn on. */
+.sidebar-btn svg * { vector-effect: non-scaling-stroke; }
+.sidebar-btn svg[stroke], .sidebar-btn svg :is([stroke], [stroke-width]) { stroke-width: 1.2px; }
+/* One ink for the whole icon: the object tree's lower layers are drawn faded. */
+.sidebar-btn svg [opacity] { opacity: 1; }
+/* Hover, press and focus as on the drawing toolbar: the glyph grows and darkens a hair, the
+   button sinks while pressed. */
+.sidebar-btn svg { transition: transform ${t.dur.fast} ease, filter ${t.dur.fast} ease; }
 .sidebar-btn:hover { background: ${t.hover}; color: ${t.fg.bright}; }
-.sidebar-btn[data-active='1'] { background: ${t.hover}; color: ${t.fg.bright}; }
-.sidebar-btn:focus-visible { outline: 2px solid ${t.focus}; outline-offset: -2px; }
+.sidebar-btn:hover svg { transform: scale(1.08); filter: drop-shadow(0.15px 0 0 currentColor); }
+.sidebar-btn:active { transform: scale(0.92); }
+/* An open panel's button is pressed like a drawing toolbar tool: the theme's inverse. */
+.sidebar-btn[data-active='1'], .sidebar-btn[data-active='1']:hover { background: ${t.fg.bright}; color: ${t.bg}; }
+.sidebar-btn:focus-visible { box-shadow: 0 0 0 2px color-mix(in srgb, ${t.selected.bg} 45%, transparent); }
 .sidebar-badge {
     position: absolute;
     top: 1px;
@@ -94,6 +111,8 @@ export interface SidebarOptions {
     i18n?: Translator;
     /** The live widget context, handed to the actions. */
     context(): WidgetContext;
+    /** The shell's alerts bell, shown when the composition names `'alerts'`. */
+    alerts?: { title: MessageLike; onClick(anchor: HTMLElement): void };
 }
 
 interface Entry {
@@ -182,6 +201,7 @@ export class Sidebar implements PanelChrome {
         const entries: Entry[] = [
             ...this.panels.map((p, i) => ({ id: p.id, kind: 'panel' as const, order: i, title: p.title, icon: p.icon, active: this.open.has(p.id), run: () => this.onPanel(p.id) })),
             ...(this.live ? this.actions(this.opts.context()) : []),
+            ...this.alertsEntry(),
         ];
         const layout = composeSidebar(
             entries.filter((e) => !this.hidden.has(e.id)),
@@ -200,6 +220,13 @@ export class Sidebar implements PanelChrome {
         for (const t of this.tooltips) t.destroy();
         this.tooltips = [];
         this.el.remove();
+    }
+
+    /** The bell never joins the `'actions'` flow slot: it shows only where the host placed it. */
+    private alertsEntry(): Entry[] {
+        const { alerts, composition } = this.opts;
+        if (!alerts || ![...(composition?.top ?? []), ...(composition?.bottom ?? [])].includes(SIDEBAR_ALERTS)) return [];
+        return [{ id: SIDEBAR_ALERTS, kind: 'action', order: 0, title: this.t(alerts.title), icon: 'bell', active: false, run: () => alerts.onClick(this.buttons.get(SIDEBAR_ALERTS)!) }];
     }
 
     private actions(ctx: WidgetContext): Entry[] {

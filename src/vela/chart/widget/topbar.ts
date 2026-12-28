@@ -30,7 +30,7 @@ const CSS = css`@layer chrome {
     display: flex;
     align-items: center;
     gap: 4px;
-    padding: 6px 12px;
+    padding: 4px 12px;
     border-bottom: 1px solid ${t.border};
     color: ${t.fg};
     font-size: ${t.fontSize.md};
@@ -130,15 +130,21 @@ const CSS = css`@layer chrome {
 .widget-screenshot[data-recording] { color: #ef4444; animation: widget-rec-pulse 1.4s ease-in-out infinite; }
 @keyframes widget-rec-pulse { 50% { opacity: .45; } }
 .widget-fullscreen { --ico: 24; }
+/* The bell's box is 32 units and the glyph 20 units tall: 14 x 32 / 20. */
+.widget-alerts { --ico: 22.4; }
 /* A multi-chart layout draws its own 16px glyph, which keeps that size. */
 .widget-topbar .widget-layout > .icon > svg:not([data-top]) { width: 16px; height: 16px; }
 .widget-topbar :is(.widget-tool, .widget-indicators, .widget-replay, .widget-action, .widget-action-left, .widget-layout) > .icon { width: calc(var(--ico, 21) * 1px); height: calc(var(--ico, 21) * 1px); font-size: calc(var(--ico, 21) * 1px); }
-.widget-topbar :is(.widget-tool, .widget-indicators, .widget-replay, .widget-action, .widget-action-left, .widget-layout) > .icon > svg[data-top='line'] path { stroke-width: calc(33.6px / var(--ico, 21)); }
-.widget-topbar :is(.widget-tool, .widget-indicators, .widget-replay, .widget-action, .widget-action-left, .widget-layout) > .icon > svg[data-top='fill'] path { stroke: currentColor; stroke-width: calc(33.6px / var(--ico, 21) - 1px); }
+.widget-topbar :is(.widget-tool, .widget-indicators, .widget-replay, .widget-action, .widget-action-left, .widget-layout) > .icon > svg[data-top='line'] :is(path, rect) { stroke-width: calc(33.6px / var(--ico, 21)); }
+.widget-topbar :is(.widget-tool, .widget-indicators, .widget-replay, .widget-action, .widget-action-left, .widget-layout) > .icon > svg[data-top='fill'] :is(path, rect) { stroke: currentColor; stroke-width: calc(33.6px / var(--ico, 21) - 1px); }
+/* The rest (menu chevrons, the multi-chart layout glyph, the bell) get the same 1.2px line at any size. */
+.widget-topbar .icon > svg[stroke]:not([data-own]) * { vector-effect: non-scaling-stroke; stroke-width: 1.2px; }
 /* Beside a label the box takes only the glyph's 14px, so its blank margins do not widen the gap. */
 .widget-topbar :is(.widget-indicators, .widget-replay) > .icon { margin-inline: calc((14px - var(--ico) * 1px) / 2); }
-/* The same gray as the layout and settings icons, brightening on hover as they do. The pressed
+/* The same gray as the settings icon, brightening on hover as it does. The pressed
    replay pill keeps its inverted ink. */
+.widget-topbar .widget-layout > .icon { color: ${t.fg.muted}; }
+.widget-topbar .widget-layout:hover > .icon { color: ${t.fg.bright}; }
 .widget-topbar .widget-indicators > .icon, .widget-topbar .widget-replay:not([data-active='1']) > .icon { color: ${t.fg.muted}; }
 .widget-topbar .widget-indicators:hover > .icon, .widget-topbar .widget-replay:not([data-active='1']):hover > .icon { color: ${t.fg.bright}; }
 /* The indicators glyph, stretched to the width and height the replay glyph beside it shows. */
@@ -150,10 +156,10 @@ const CSS = css`@layer chrome {
 .widget-topbar .widget-chartstyle[data-arrow] .icon { font-size: 14px; width: 14px; height: 14px; }
 .widget-topbar .widget-chartstyle .icon { font-size: 22.4px; width: 22.4px; height: 22.4px; }
 /* Gray like the other topbar icons, brightening on hover; the current favorite keeps the full ink.
-   The glyph is a filled 1px shape in a 28px viewBox, so a 0.7px outline gives it their 1.2px line. */
+   The glyph is a filled 1px shape in a 28px viewBox, drawn at 22.4px, so a 0.5px outline gives it their 1.2px line. */
 .widget-topbar .widget-chartstyle:not([data-current='1']) > .icon { color: ${t.fg.muted}; }
 .widget-topbar .widget-chartstyle:hover > .icon { color: ${t.fg.bright}; }
-.widget-topbar .widget-chartstyle > .icon svg[data-own] path { stroke: currentColor; stroke-width: 0.7px; }
+.widget-topbar .widget-chartstyle > .icon svg[data-own] path { stroke: currentColor; stroke-width: 0.5px; }
 /* Width is set in syncHairlines() to exactly one device pixel — a CSS 1px at
    fractional DPR (1.25, 1.5…) straddles two physical pixels and siblings end
    up looking like different thicknesses depending on subpixel placement. */

@@ -4,6 +4,20 @@
 // `data-theme`. The layer sits below every other style, so a host's own CSS overrides
 // any token without `!important` (`[data-theme] { --accent: … }` reaches every
 // themed host, chrome inside the chart included), and several themes coexist on one page.
+import type { aiActionsDef } from '../../agent/components/ai-actions';
+import type { aiAttachmentsDef } from '../../agent/components/ai-attachments';
+import type { aiCodeBlockDef } from '../../agent/components/ai-code-block';
+import type { aiConversationDef } from '../../agent/components/ai-conversation';
+import type { aiLoaderDef } from '../../agent/components/ai-loader';
+import type { aiMessageDef } from '../../agent/components/ai-message';
+import type { aiModelSelectorDef } from '../../agent/components/ai-model-selector';
+import type { aiPromptInputDef } from '../../agent/components/ai-prompt-input';
+import type { aiReasoningDef } from '../../agent/components/ai-reasoning';
+import type { aiResponseDef } from '../../agent/components/ai-response';
+import type { aiShimmerDef } from '../../agent/components/ai-shimmer';
+import type { aiSourcesDef } from '../../agent/components/ai-sources';
+import type { aiSuggestionsDef } from '../../agent/components/ai-suggestions';
+import type { aiToolDef } from '../../agent/components/ai-tool';
 import type { badgeDef } from '../components/badge';
 import type { barChartDef } from '../components/bar-chart';
 import type { buttonDef } from '../components/button';
@@ -141,6 +155,20 @@ export type TokenName = (typeof TOKEN_NAMES)[number];
 /** The components a theme can set, by name: each one's declaration. A package with
  *  components of its own adds them here by declaration merging. */
 export interface ComponentDefs {
+    'ai-actions': typeof aiActionsDef;
+    'ai-attachments': typeof aiAttachmentsDef;
+    'ai-code-block': typeof aiCodeBlockDef;
+    'ai-conversation': typeof aiConversationDef;
+    'ai-loader': typeof aiLoaderDef;
+    'ai-message': typeof aiMessageDef;
+    'ai-model-selector': typeof aiModelSelectorDef;
+    'ai-prompt-input': typeof aiPromptInputDef;
+    'ai-reasoning': typeof aiReasoningDef;
+    'ai-response': typeof aiResponseDef;
+    'ai-shimmer': typeof aiShimmerDef;
+    'ai-sources': typeof aiSourcesDef;
+    'ai-suggestions': typeof aiSuggestionsDef;
+    'ai-tool': typeof aiToolDef;
     badge: typeof badgeDef;
     'bar-chart': typeof barChartDef;
     button: typeof buttonDef;

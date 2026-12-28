@@ -48,6 +48,7 @@ import { drawingActionsProviderFor, toolbarWithActions, legendActionsProviderFor
 import { resolveTopbarComposition, topbarHas, TOPBAR_BUILTIN_IDS, type ResolvedTopbarComposition } from '../widget/topbar-composition';
 import { LayoutModeController, type LayoutMode } from '../widget/layout-mode';
 import { Sidebar, sidebarActions, sidebarControl } from '../widget/sidebar';
+import { SIDEBAR_ALERTS } from '../widget/sidebar-composition';
 import { shellDefaults } from '../widget/shell-defaults';
 import { MobileBar } from '../widget/mobile-bar';
 import { TimeframeDrawer } from '../widget/timeframe-drawer';
@@ -218,22 +219,22 @@ const CSS = css`@layer chrome {
 .ws-strips { position: relative; flex: none; display: flex; flex-direction: column; min-width: 0; }
 .ws-strips:empty { display: none; }
 /* REGIONS: once a plugin uses a layout region (a full-height column panel, the right edge,
-   a docked strip), the shell lays out as a grid — the drawing toolbar's column, the chart
-   column (topbar, main row, strips, bottom bar, lower strips), the column-panel region, the
-   edge — with the mobile bar across the foot. The side toolbars run the shell's full height:
-   the drawing toolbar from under the topbar to the foot, the edge from top to foot. Every
+   a docked strip), the shell lays out as a grid — the topbar, the drawing toolbar's column, the
+   chart column (main row, strips, bottom bar, lower strips), the column-panel region, the
+   edge — with the mobile bar across the foot. The topbar spans the shell's full width; the
+   drawing toolbar, the column panels and the edge run from under it to the foot. Every
    known child is placed explicitly, so one hidden by CSS (the topbar on mobile) never
    shifts the others. */
 .workspace[data-regions] { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-rows: auto minmax(0, 1fr) auto auto auto auto; }
-[data-regions] > .widget-topbar { grid-area: 1 / 1 / 2 / 3; }
+[data-regions] > .widget-topbar { grid-area: 1 / 1 / 2 / -1; }
 [data-regions] > .ws-toolbar { grid-area: 2 / 1 / 6 / 2; display: flex; min-height: 0; }
 [data-regions] > .ws-main { grid-area: 2 / 2; }
 [data-regions] > .ws-strips { grid-area: 3 / 2; }
 [data-regions] > .widget-bottombar { grid-area: 4 / 2; }
 [data-regions] > .ws-strips-below { grid-area: 5 / 2; }
 [data-regions] > .mobilebar { grid-area: 6 / 1 / 7 / -1; }
-[data-regions] > .ws-column { grid-area: 1 / 3 / 6 / 4; position: relative; display: flex; min-height: 0; }
-[data-regions] > .ws-edge { grid-area: 1 / 4 / 6 / 5; position: relative; display: flex; min-height: 0; }
+[data-regions] > .ws-column { grid-area: 2 / 3 / 6 / 4; position: relative; display: flex; min-height: 0; }
+[data-regions] > .ws-edge { grid-area: 2 / 4 / 6 / 5; position: relative; display: flex; min-height: 0; }
 /* The sidebar hosts the panel toggles on the desktop layout; the topbar's group steps aside. */
 .workspace[data-sidebar]:not([data-layout='mobile']) .widget-panels { display: none; }
 /* Covering, the strip takes the area (the chart column and the drawing toolbar) whatever
@@ -323,6 +324,7 @@ const TEXT = {
     syncDateRangeHint: msg('workspace.sync.dateRangeHint', 'Scrolling or zooming one chart shows the same dates on every chart in the layout'),
     syncStyleHint: msg('workspace.sync.styleHint', 'Changing the look of one chart changes it on every chart in the layout'),
     alert: msg('workspace.alerts.untitled', 'Alert'),
+    alerts: msg('widget.topbar.alerts', 'Alerts'),
     alertToastDescription: msg('workspace.alerts.toastUntitled', '{source} — {message}'),
     alertRow: msg('workspace.alerts.row', '{source} · {time} · {title}: {message}'),
     alertDrawerTitle: msg('workspace.alerts.drawerTitle', '{source} · {title}'),
@@ -937,6 +939,7 @@ export class Workspace {
                 host: this.root,
                 i18n: this.localeState,
                 context: () => this.context(),
+                alerts: { title: TEXT.alerts, onClick: (anchor) => this.openAlertsMenu(anchor, 'left') },
             });
             this.region('edge').appendChild(this.sidebar.el);
             this.root.setAttribute('data-sidebar', '');
@@ -2730,6 +2733,7 @@ export class Workspace {
             if (this.alerts.length > this.alertCap) this.alerts.pop();
             toast(alert.title ?? this.t(TEXT.alert), { description: this.t(TEXT.alertToastDescription, { source, message: alert.message }), icon: 'bell' });
             this.topbar.setAlertCount(this.alerts.length);
+            this.sidebar?.setBadge(SIDEBAR_ALERTS, this.alerts.length);
         });
         // Favorites are a WORKSPACE preference: one shared toolbar, one star set — a star
         // toggled in any cell re-applies to every other cell (and the shared bar), and
@@ -3839,7 +3843,7 @@ export class Workspace {
             onPriceStyle: (id) => this.active.setPriceStyle(id),
             panels: () => (has('panels') ? [...this.dock.list()] : []),
             onTogglePanel: (id) => this.dock.toggle(id),
-            ...(has('alerts') ? { alerts: () => this.alerts.map((a) => ({ title: this.t(TEXT.alertDrawerTitle, { source: a.source, title: a.title }), message: a.message, time: a.time })) } : {}),
+            ...(has('alerts') || this.sidebar?.isVisible(SIDEBAR_ALERTS) ? { alerts: () => this.alerts.map((a) => ({ title: this.t(TEXT.alertDrawerTitle, { source: a.source, title: a.title }), message: a.message, time: a.time })) } : {}),
             // Actions placed on the bottom bar (left-aligned by default) have their stop
             // there — only the menu-placed ones land in the drawer, or they would appear
             // twice: left (primary) ones with the primary rows, right ones at the end.
@@ -3926,7 +3930,7 @@ export class Workspace {
     }
 
     /** The aggregated alerts bell — entries carry their cell; selecting one activates it. */
-    private openAlertsMenu(anchor: HTMLElement): void {
+    private openAlertsMenu(anchor: HTMLElement, side: 'bottom' | 'left' = 'bottom'): void {
         this.alertsMenu?.destroy();
         const items = this.alerts.length
             ? this.alerts.map((a, i) => ({
@@ -3936,14 +3940,15 @@ export class Workspace {
             : [{ id: 'none', label: this.t(TEXT.noAlerts), disabled: true }];
         this.alertsMenu = new DropdownMenu({
             host: this.root,
+            side,
+            align: 'start',
             items,
             onSelect: (id) => {
                 const alert = this.alerts[Number(id)];
                 if (alert && this.cellsById.has(alert.cellId)) this.setActiveCell(alert.cellId);
             },
         });
-        const r = anchor.getBoundingClientRect();
-        this.alertsMenu.openAt(r.left, r.bottom + 4);
+        this.alertsMenu.openAt(anchor.getBoundingClientRect());
     }
 
     /** Mount registered attachments not yet mounted on this workspace (idempotent per id). */

@@ -101,6 +101,8 @@ const CSS = css`@layer chrome {
     margin-inline-start: -12px;
     margin-inline-end: 6px; /* room before the range chips: 1D starts 10px past the column's edge */
 }
+/* A 1.2px line on screen, like the topbar's: at 14px the icons' own line comes out thinner. */
+.bb-toolbar svg *, .bb-settings svg * { vector-effect: non-scaling-stroke; stroke-width: 1.2px; }
 .bb-toolbar:hover { background: ${t.hover}; color: ${t.fg.bright}; }
 .bb-toolbar:active { transform: scale(0.96); }
 .bb-toolbar:focus-visible { box-shadow: 0 0 0 2px color-mix(in srgb, ${t.selected.bg} 45%, transparent); }

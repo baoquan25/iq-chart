@@ -4,7 +4,7 @@
 //
 // Entries are IDS in one shared vocabulary: a side panel's id (the shell's own `objects`
 // and `dataWindow`, or a `registerSidePanel` id), a sidebar action's id
-// (`registerWidgetAction({ target: 'sidebar' })`), the flow slots `'panels'` and
+// (`registerWidgetAction({ target: 'sidebar' })`), `'alerts'` (the shell's bell), the flow slots `'panels'` and
 // `'actions'` (everything of that kind not placed explicitly, in order), and `'|'`, which
 // starts a new group (a hairline between groups). Unknown ids are skipped, so a list can
 // name a panel that registers later.
@@ -19,6 +19,8 @@ export interface SidebarComposition {
 export const SIDEBAR_PANELS_SLOT = 'panels';
 export const SIDEBAR_ACTIONS_SLOT = 'actions';
 export const SIDEBAR_SEPARATOR = '|';
+/** The shell's alerts bell. */
+export const SIDEBAR_ALERTS = 'alerts';
 
 /** Default upper section: every side panel the host did not place, in dock order. */
 export const SIDEBAR_DEFAULT_TOP: readonly string[] = [SIDEBAR_PANELS_SLOT];

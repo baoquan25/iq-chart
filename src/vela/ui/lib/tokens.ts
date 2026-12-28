@@ -57,7 +57,9 @@ export function themeTokens(t: ChartTheme): Record<string, string> {
         // Chrome text is slightly brighter than the chart's own axis text, which is
         // deliberately recessive; the chart keeps using `t.textColor` directly.
         '--fg': dark ? '#d1d4dc' : t.textColor,
-        '--fg-muted': dark ? '#787b86' : withAlpha(t.textColor, 0.62),
+        // 62% ink flattened onto the background: opaque, or an icon gets darker wherever its
+        // outline overlaps its fill.
+        '--fg-muted': dark ? '#787b86' : mix(t.background, t.textColor, 0.62),
         '--fg-faint': withAlpha(t.textColor, 0.35),
         '--fg-bright': dark ? '#d1d4dc' : '#000000',
         '--surface': t.background,

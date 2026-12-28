@@ -411,8 +411,6 @@ export class DrawingToolbar {
             this.cursorBtn = this.makeButton(CURSOR_ICON, this.t(TEXT.cursor), () => this.onCursorClick());
             this.root.appendChild(this.cursorBtn);
         }
-        // Cursor stands apart from the drawing tools below it.
-        this.root.appendChild(this.divider());
         for (const g of this.def.groups) {
             const cell = this.makeGroupCell(g);
             this.root.appendChild(cell);
@@ -849,7 +847,7 @@ export class DrawingToolbar {
         b.hidden = !this.favAvailable;
         b.dataset.active = this.favShown ? '1' : '';
         const label = this.t(this.favShown ? TEXT.hideFavorites : TEXT.showFavorites);
-        b.innerHTML = hitHtml(STAR_THIN_ICON, 26, 'dtb-hit--thin');
+        b.innerHTML = hitHtml(STAR_ICON, 26, 'dtb-hit--thin');
         b.setAttribute('aria-label', label);
         this.tipText.set(b, label);
     }
@@ -1351,9 +1349,17 @@ function ensureStyles(): void {
     s.textContent = css`@layer chrome {
 
 .dtb{font-family:${t.font};}
-.dtb-hit{width:34px;height:34px;display:flex;align-items:center;justify-content:center;border-radius:6px;transition:background ${t.dur.fast} ease,color ${t.dur.fast} ease,transform ${t.dur.fast} ease;}
+.dtb-hit{width:34px;height:34px;display:flex;align-items:center;justify-content:center;border-radius:6px;color:${t.fg.muted};transition:background ${t.dur.fast} ease,color ${t.dur.fast} ease,transform ${t.dur.fast} ease;}
 .dtb-btn:active .dtb-hit,.dtb-icon:active .dtb-hit{transform:scale(0.92);}
-.dtb-hit svg:not([data-own]){stroke-width:1.1px;}
+/* A 1.2px line on screen, like the topbar's. Stroked glyphs take it whole, whatever their grid.
+   Filled ones are drawn with 1px lines on a 28px grid: an outline adds what is missing at the
+   size they show (--glyph-scale: shown size / 28). */
+:is(.dtb-hit,.dtb-badge) svg *{vector-effect:non-scaling-stroke;}
+:is(.dtb-hit,.dtb-badge) :is(svg[stroke],svg [stroke],svg [stroke-width]){stroke-width:1.2px;}
+:is(.dtb-hit,.dtb-badge) svg[data-own]:not([stroke]) :is(path,circle):not([stroke],[stroke] *){stroke:currentColor;stroke-width:calc(1.2px - 1px * var(--glyph-scale,1));}
+.dtb-badge{--glyph-scale:.786;}
+.dtb-hit .dtb-tilt{--glyph-scale:.88;}
+.dtb-badge .dtb-tilt{--glyph-scale:.69;}
 .dtb-btn{position:relative;width:100%;height:36px;flex:none;display:flex;align-items:center;justify-content:center;cursor:pointer;color:inherit;background:transparent;border:none;padding:0;transition:color ${t.dur.fast} ease;}
 .dtb-btn[hidden]{display:none;}
 /* Hover (chưa chọn): nền xám. Đang chọn: đảo màu theo theme — ô nền đậm + icon sáng ở theme light, ô nền sáng + icon tối ở theme dark. */
@@ -1382,12 +1388,11 @@ function ensureStyles(): void {
 .dtb-item:hover{background:${t.hover};}
 .dtb-item:not([data-badged])[data-selected='1']{background:${t.selected.bg};color:${t.selected.fg};}
 .dtb-section::after{content:'';flex:1 1 auto;height:1px;background:${t.border};}
-.dtb-badge{width:24px;height:24px;padding:0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;flex:none;background:color-mix(in srgb,${t.fg} 6%,transparent);border:1px solid ${t.border};border-radius:6px;color:inherit;transition:transform ${t.dur.fast} ease;}
+.dtb-badge{width:24px;height:24px;padding:0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;flex:none;background:color-mix(in srgb,${t.fg} 6%,transparent);border:1px solid ${t.border};border-radius:6px;color:${t.fg.muted};transition:transform ${t.dur.fast} ease;}
 .dtb-item:hover .dtb-badge:not(:empty){transform:scale(1.08);}
 .dtb-badge:empty{background:transparent;border-color:transparent;}
 .dtb-item[data-badged][data-selected='1'] .dtb-badge{background:${t.selected.bg};border-color:${t.selected.bg};color:${t.selected.fg};}
 .dtb-badge svg{width:100%;height:100%;}
-.dtb-badge svg:not([data-own]){stroke-width:1.1px;}
 .dtb-hint{color:${t.fg.faint};}
 .dtb-star{width:22px;height:22px;margin:-2px -4px -2px 0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;flex:none;opacity:0;color:${t.fg.muted};border-radius:6px;transition:opacity .1s ease,color .1s ease,background .1s ease;}
 .dtb-star svg{width:18px;height:18px;}
@@ -1406,10 +1411,10 @@ const RULER_ICON = TOOLBAR_ICONS.measure;
 const ZOOM_ICON = TOOLBAR_ICONS.zoom;
 const ZOOM_OUT_ICON = TOOLBAR_ICONS.zoomOut;
 /** Lean a magnet 45° to the right. It is scaled down so the diagonal stays the size of its
- *  neighbours, and thinly stroked to keep the 1px line the scaling would thin out. */
+ *  neighbours; `.dtb-tilt` makes up for the line the scaling thins out. */
 const tiltMagnet = (svg: string): string =>
     svg
-        .replace(/^(<svg[^>]*>)/, '$1<g transform="translate(14 14) rotate(45) scale(.88) translate(-14 -13.5)" stroke="currentColor" stroke-width=".14">')
+        .replace(/^(<svg[^>]*>)/, '$1<g class="dtb-tilt" transform="translate(14 14) rotate(45) scale(.88) translate(-14 -13.5)">')
         .replace('</svg>', '</g></svg>');
 const MAGNET_ICON = tiltMagnet(TOOLBAR_ICONS.magnet);
 const STRONG_MAGNET_ICON = tiltMagnet(TOOLBAR_ICONS.strongMagnet);
@@ -1432,8 +1437,6 @@ const HIDER_SVG =
 const EMPTY_GROUP_ICON = icon('plus');
 const STAR_ICON = TOOLBAR_ICONS.star;
 const STAR_FILLED_ICON = TOOLBAR_ICONS.starFilled;
-/** The toolbar's star button: the outline star with a finer line (the stock 1px reads heavy at 26px). */
-const STAR_THIN_ICON = TOOLBAR_ICONS.star.replace('<path ', '<path stroke-width=".7" ');
 
 /** Force an inline SVG icon to fill its 18px slot. */
 function sizedIcon(svg: string): string {
