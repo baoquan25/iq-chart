@@ -1,4 +1,4 @@
-// Topbar — symbol label, timeframe dropdown, and the price-style dropdown (built-ins +
+// Topbar — symbol label, timeframe panel, and the price-style dropdown (built-ins +
 // every chart type registered through the plugin SDK, labels from the registry).
 import { PRICE_STYLE_UNAVAILABLE, priceStyleMessage } from '../chart-types/labels';
 import { textOf } from '../core/i18n/text';
@@ -14,7 +14,8 @@ import { topbarActionOverride, widgetActions, type SidePanelButton, type WidgetC
 import { resolveTopbarComposition, topbarHas, TOPBAR_BUILTIN_IDS, type ResolvedTopbarComposition, type TopbarComposition } from './topbar-composition';
 import { priceStyleIds } from '../renderers/native/core/chartConfig';
 import { STYLE_ICONS, TOOLBAR_ICONS, TOPBAR_ICONS } from '../core/drawings/icons';
-import { favoriteTimeframeChips, parseTimeframe, timeframeLabel } from './timeframe';
+import { favoriteTimeframeChips, timeframeLabel } from './timeframe';
+import { TimeframeMenu, type TimeframeMenuState } from './timeframe-menu';
 import { parseSymbol } from '../data/ProviderRegistry';
 import { css } from '@luxalgo/vela-ui/css';
 import { t } from '@luxalgo/vela-ui/t';
@@ -257,6 +258,12 @@ export interface TopbarOptions {
     /** Favorite timeframes — duration-sorted quick-switch chips, stars in the
      *  dropdown rows. Push later changes with {@link Topbar.setTimeframeFavorites}. */
     timeframeFavorites?: readonly string[];
+    /** Timeframes outside `timeframes` the user applied, newest first. Push later changes with
+     *  {@link Topbar.setTimeframeRecents}. */
+    timeframeRecents?: readonly string[];
+    /** Asked before a timeframe typed in the panel applies: `false` says it is not available,
+     *  `undefined` drops it. Omitted, every valid timeframe applies. */
+    isTimeframeAvailable?: (tf: string) => Promise<boolean | undefined>;
     /** Favorite chart styles — quick-switch icons beside the style menu, stars in its rows. */
     styleFavorites?: readonly string[];
     priceStyle: string;
@@ -335,7 +342,6 @@ const TEXT = {
     layout: msg('widget.topbar.layout', 'Layout setup'),
     switchTimeframe: msg('widget.topbar.switchTimeframe', 'Switch timeframe to {timeframe}'),
     currentTimeframe: msg('widget.topbar.currentTimeframe', 'Timeframe — {timeframe}'),
-    timeframeUnavailable: msg('widget.topbar.timeframeUnavailable', 'Not available for this symbol'),
     currentLayout: msg('widget.topbar.currentLayout', 'Layout — {layout}'),
     currentStyle: msg('widget.topbar.currentStyle', 'Chart style — {style}'),
 };
@@ -353,6 +359,7 @@ export class Topbar {
     private readonly tfChipsHost: HTMLElement;
     private readonly tfCaret: HTMLButtonElement;
     private tfFavs: string[];
+    private tfRecents: string[];
     private styleFavs: string[];
     private readonly styleGroup: HTMLElement;
     private readonly styleChipsHost: HTMLElement;
@@ -361,7 +368,7 @@ export class Topbar {
     private layoutPicker: LayoutPicker | null = null;
     private layoutId: string | null = null;
     private captureBtn: HTMLButtonElement | null = null;
-    private readonly tfMenu: DropdownMenu;
+    private readonly tfMenu: TimeframeMenu;
     private readonly styleMenu: DropdownMenu;
     private readonly tooltips: Tooltip[] = [];
     private readonly actionsHost: HTMLElement;
@@ -449,6 +456,7 @@ export class Topbar {
         // Duration-sorted chips with highlight in place; the caret is the dropdown
         // trigger (merged with the current label when there are no favorites).
         this.tfFavs = [...(opts.timeframeFavorites ?? [])];
+        this.tfRecents = [...(opts.timeframeRecents ?? [])];
         this.tfChipsHost = doc.createElement('span');
         this.tfChipsHost.className = 'widget-tf-chips';
         this.tfCaret = doc.createElement('button');
@@ -676,18 +684,18 @@ export class Topbar {
                 onToggleSync: (id) => layout.onToggleSync(id),
             });
         }
-        this.tfMenu = new DropdownMenu({
-            trigger: this.tfCaret,
-            triggerId: 'topbar-tf',
-            host,
-            i18n: opts.i18n ?? null,
-            items: this.tfItems(),
-            onSelect: (id) => opts.onTimeframe(id),
-            onFavorite: (id, on) => opts.onTimeframeFavorite?.(id, on),
-            // Timeframe labels are two-or-three characters ("1m", "4h", "1D") — the
-            // stylesheet's default min-width would leave the list mostly empty.
-            minWidth: '84px',
-        });
+        this.tfMenu = new TimeframeMenu(
+            {
+                trigger: this.tfCaret,
+                host,
+                i18n: opts.i18n ?? null,
+                presets: opts.timeframes,
+                onSelect: (tf) => opts.onTimeframe(tf),
+                onFavorite: (tf, on) => opts.onTimeframeFavorite?.(tf, on),
+                ...(opts.isTimeframeAvailable ? { isAvailable: opts.isTimeframeAvailable } : {}),
+            },
+            this.tfMenuState(),
+        );
         this.styleMenu = new DropdownMenu({
             trigger: this.styleButton,
             triggerId: 'topbar-style',
@@ -714,14 +722,14 @@ export class Topbar {
 
     setTimeframe(tf: string): void {
         this.timeframe = tf;
-        this.tfMenu.setItems(this.tfItems());
+        this.tfMenu.setState(this.tfMenuState());
         this.renderTfChips();
     }
 
     /** Grey out unavailable choices in the menu and omit them from the favorite chips. */
     setUnavailableTimeframes(unavailable: readonly string[] = []): void {
         this.unavailableTimeframes = new Set(unavailable);
-        this.tfMenu.setItems(this.tfItems());
+        this.tfMenu.setState(this.tfMenuState());
         this.renderTfChips();
     }
 
@@ -729,7 +737,13 @@ export class Topbar {
     setTimeframeFavorites(favs: readonly string[]): void {
         this.tfFavs = [...favs];
         this.renderTfChips();
-        this.tfMenu.setItems(this.tfItems());
+        this.tfMenu.setState(this.tfMenuState());
+    }
+
+    /** Reflect the recently entered timeframes in the panel. */
+    setTimeframeRecents(recents: readonly string[]): void {
+        this.tfRecents = [...recents];
+        this.tfMenu.setState(this.tfMenuState());
     }
 
     /** Rebuild the quick-switch chips when the current choice, favorites or availability change. */
@@ -1007,7 +1021,7 @@ export class Topbar {
         this.renderTfChips();
         this.renderStyleButton(this.styleButton.ownerDocument);
         if (this.layoutButton) this.renderLayoutButton(this.layoutButton.ownerDocument);
-        this.tfMenu.setItems(this.tfItems());
+        this.tfMenu.relabel();
         this.styleMenu.setItems(this.styleItems());
         this.layoutPicker?.refresh();
         this.renderActions();
@@ -1027,24 +1041,14 @@ export class Topbar {
         }
     }
 
-    private tfItems(): MenuItemDescriptor[] {
-        // Stars only when the host handles the toggle — a starless dropdown otherwise.
-        const stars = this.opts.onTimeframeFavorite !== undefined;
-        let prevGroup: string | null = null;
-        return this.opts.timeframes.map((tf) => {
-            const group = timeframeFamily(tf);
-            const separatorBefore = prevGroup !== null && group !== prevGroup;
-            prevGroup = group;
-            const disabled = this.unavailableTimeframes.has(tf);
-            return {
-                id: tf,
-                label: timeframeLabel(tf, this.i18n),
-                checked: tf === this.timeframe,
-                ...(separatorBefore ? { separatorBefore: true } : {}),
-                ...(disabled ? { disabled: true, title: this.t(TEXT.timeframeUnavailable) } : {}),
-                ...(stars ? { favorite: this.tfFavs.includes(tf) } : {}),
-            };
-        });
+    private tfMenuState(): TimeframeMenuState {
+        return {
+            current: this.timeframe,
+            recents: this.tfRecents,
+            // Stars only when the host handles the toggle.
+            favorites: this.opts.onTimeframeFavorite ? this.tfFavs : null,
+            unavailable: this.unavailableTimeframes,
+        };
     }
 
     private styleItems(): MenuItemDescriptor[] {
@@ -1067,12 +1071,4 @@ export class Topbar {
             ...(this.unavailableStyles.has(id) ? { disabled: true, title: this.t(PRICE_STYLE_UNAVAILABLE) } : {}),
         }));
     }
-}
-
-/** Broad timeframe unit family — separates ticks, seconds, and standard time bars cleanly. */
-function timeframeFamily(tf: string): 'ticks' | 'seconds' | 'time' {
-    const unit = parseTimeframe(tf).unit;
-    if (unit === 'T') return 'ticks';
-    if (unit === 'S') return 'seconds';
-    return 'time';
 }

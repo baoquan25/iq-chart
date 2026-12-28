@@ -196,7 +196,7 @@ function Side({ label, color, value, unit, sub, className = "text-(--fg-bright)"
   );
 }
 
-/** So sánh chiến lược với Mua & giữ: kết quả hai bên, cột lợi nhuận theo từng lần thoát lệnh, rồi các chỉ số. */
+/** So sánh chiến lược với Mua & giữ: kết quả hai bên, đường lợi nhuận theo thời gian, rồi các chỉ số. */
 function Benchmark({ data, fmt, expanded }: { data: ReportData; fmt: Fmt; expanded: boolean }) {
   const { state, benchmark } = data;
   const last = benchmark[benchmark.length - 1];
@@ -220,8 +220,8 @@ function Benchmark({ data, fmt, expanded }: { data: ReportData; fmt: Fmt; expand
         <Tile label="Sharpe / Sortino" value={`${fmt.num(state.sharpe)} / ${fmt.num(state.sortino)}`} />
       </div>
       <p className="text-[11px] text-(--fg-muted)">
-        Buy &amp; hold: all initial capital buys at the first entry price and is held until the last bar. Each pair of columns is the return up to one trade exit
-        {data.all.open > 0 && "; the strategy includes open trades"}. With many trades, only evenly spaced points are shown.
+        Buy &amp; hold: all initial capital buys at the first entry price and is held until the last bar. Returns are measured at each trade entry and exit
+        {data.all.open > 0 && ", including open trades"}, and at the last bar; the straight lines between them are not actual price movement.
       </p>
     </div>
   );

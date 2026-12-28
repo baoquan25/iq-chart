@@ -154,6 +154,29 @@ export function timeframeMs(value: string): number {
     return count * UNIT_MS[key];
 }
 
+/** The preset naming the same period as `tf` (`'1440'` → `'D'`, `'10080'` → `'W'`), else `tf`
+ *  itself. An entered day, week or month then loads the source's own calendar candles. */
+export function presetTimeframeOf(tf: string, presets: readonly string[]): string {
+    if (presets.includes(tf)) return tf;
+    const label = timeframeLabel(tf);
+    return presets.find((preset) => timeframeLabel(preset) === label) ?? tf;
+}
+
+export type TimeframeGroup = 'ticks' | 'seconds' | 'minutes' | 'hours' | 'days';
+
+/** Which group a timeframe belongs to: by its duration (so "60" reads as an hour, "1440" as a
+ *  day). A value that does not parse goes with the longest group. */
+export function timeframeGroupOf(tf: string): TimeframeGroup {
+    const parsed = parseTimeframe(tf);
+    if (!parsed.valid) return 'days';
+    if (parsed.unit === 'T') return 'ticks';
+    if (parsed.unit === 'S') return 'seconds';
+    const ms = parsed.ms ?? 0;
+    if (ms < 3_600_000) return 'minutes';
+    if (ms < 86_400_000) return 'hours';
+    return 'days';
+}
+
 /** Sort key for ordering timeframe chips: tick timeframes first (by tick count), then
  *  fixed-duration timeframes (by ms), then unparsed entries last. */
 function chipRank(tf: string): [number, number] {

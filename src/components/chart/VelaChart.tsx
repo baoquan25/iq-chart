@@ -142,8 +142,10 @@ export default function VelaChart() {
         layout: "1",
         symbol: "BTCUSDT",
         timeframe: "60",
+        // Các khung có sẵn trong bảng chọn; khung khác thì người dùng tự nhập ở ô "Custom".
+        timeframes: ["1", "5", "15", "30", "60", "120", "240", "D", "W", "M"],
         // Số nến nạp cho mỗi chart, cũng là số nến script Pine chạy qua. Đổi được trong Settings → Advanced.
-        bars: 5000,
+        bars: 500,
         live: true,
         // locale: "vi",
         // theme: "dark",
@@ -163,7 +165,7 @@ export default function VelaChart() {
         persist: true,
         // Bỏ 'panels' → ẩn nút Data window; 'objects' chỉ giữ nút mở popup Object tree (nằm trên topbar, không còn ở thanh drawing).
         topbar: {
-          right: ["actions", "quick-search", "settings", "screenshot", "fullscreen"],
+          right: ["actions", "alerts", "quick-search", "settings", "screenshot", "fullscreen"],
         },
       });
       setWorkspace(created);

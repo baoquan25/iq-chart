@@ -1,7 +1,8 @@
 // Timeframe drawer (mobile) — the bottom-sheet counterpart of the topbar timeframe menu
 // PLUS the desktop bottombar's range chips. The timeframe presets come grouped by unit
 // (seconds, minutes, hours, days), each group one horizontally scrolling row of pills with a
-// rule between groups; the date ranges close the sheet as one more row. The chosen pill is the
+// rule between groups; the timeframes entered recently come first, and a field for any other
+// timeframe and the date ranges close the sheet. The chosen pill is the
 // inverse chip (black on the light theme, white on the dark one). Selection state is re-read
 // on every open, so it always mirrors whatever path last changed the timeframe (quick entry,
 // API, a range chip).
@@ -11,7 +12,8 @@ import type { MessageLike, Translator } from '../core/i18n/types';
 import { Drawer } from '@luxalgo/vela-ui/drawer';
 import { injectChromeStyles } from '../ui/chromeStyles';
 import { rangeLabel, type RangePreset } from './bottombar';
-import { parseTimeframe, timeframeLabel } from './timeframe';
+import { TimeframeCustom } from './timeframe-custom';
+import { presetTimeframeOf, timeframeGroupOf, timeframeLabel, type TimeframeGroup } from './timeframe';
 import { css } from '@luxalgo/vela-ui/css';
 import { t } from '@luxalgo/vela-ui/t';
 
@@ -68,6 +70,19 @@ const CSS = css`@layer chrome {
     background: ${t.selected.bg};
     color: ${t.selected.fg};
 }
+/* The custom row is sized like the pills above it: as tall, the number and Apply one pill wide,
+   the unit two. */
+.tfd-custom .tfc-row { padding: 0 2px; }
+.tfd-custom :is(.tfc-num, .tfc-unit, .tfc-apply) { height: 32px; }
+/* The kit's 16px rule for mobile inputs sits in a later layer: only !important gets the number
+   down to the size of the pills. */
+.tfd-custom .tfc-num { flex: none; width: 54px; padding: 0 4px; font-size: 13px !important; font-weight: 600; text-align: center; }
+.tfd-custom .tfc-unit-box { flex: none; width: 114px; }
+.tfd-custom .tfc-unit { font-size: 13px; font-weight: 600; }
+.tfd-custom .tfc-apply { min-width: 54px; font-size: 13px; line-height: 32px; text-align: center; }
+/* Over the list's own inline minimum, which is the desktop button's width. */
+.tfd-custom .tfc-unit-box .menu { min-width: 114px !important; font-size: 13px; }
+.tfd-custom .tfc-unit-box .menu-item { padding: 8px 10px; }
 .tfd-chip:disabled {
     opacity: 0.38;
     cursor: not-allowed;
@@ -78,30 +93,18 @@ const CSS = css`@layer chrome {
 const TEXT = {
     dateRange: msg('widget.timeframeDrawer.dateRange', 'Date Range'),
     timeframes: msg('widget.timeframeDrawer.timeframes', 'Timeframes'),
+    recent: msg('widget.quickSearch.recent', 'Recent'),
+    custom: msg('widget.timeframeMenu.custom', 'Custom'),
 };
 
-type TfGroupId = 'ticks' | 'seconds' | 'minutes' | 'hours' | 'days';
 /** Group order on the sheet, with each group's heading. */
-const TF_GROUPS: ReadonlyArray<{ id: TfGroupId; title: MessageLike }> = [
+const TF_GROUPS: ReadonlyArray<{ id: TimeframeGroup; title: MessageLike }> = [
     { id: 'ticks', title: msg('widget.timeframeDrawer.group.ticks', 'Ticks') },
     { id: 'seconds', title: msg('widget.timeframeDrawer.group.seconds', 'Seconds') },
     { id: 'minutes', title: msg('widget.timeframeDrawer.group.minutes', 'Minutes') },
     { id: 'hours', title: msg('widget.timeframeDrawer.group.hours', 'Hours') },
     { id: 'days', title: msg('widget.timeframeDrawer.group.days', 'Days') },
 ];
-
-/** Which group a timeframe belongs to: by its duration (so "60" reads as an hour, "1440" as a
- *  day). A value that does not parse goes with the longest group. */
-function groupOf(tf: string): TfGroupId {
-    const parsed = parseTimeframe(tf);
-    if (!parsed.valid) return 'days';
-    if (parsed.unit === 'T') return 'ticks';
-    if (parsed.unit === 'S') return 'seconds';
-    const ms = parsed.ms ?? 0;
-    if (ms < 3_600_000) return 'minutes';
-    if (ms < 86_400_000) return 'hours';
-    return 'days';
-}
 
 export interface TimeframeDrawerOptions {
     host: HTMLElement;
@@ -113,6 +116,10 @@ export interface TimeframeDrawerOptions {
     activeRange: () => string | null;
     /** Read live at open — timeframes unavailable for the active symbol. */
     unavailableTimeframes?: () => readonly string[];
+    /** Read live at open — timeframes outside the presets the user applied, newest first. */
+    recentTimeframes?: () => readonly string[];
+    /** Asked before an entered timeframe applies (see {@link TimeframeCustom}). */
+    isAvailable?: (tf: string) => Promise<boolean | undefined>;
     onTimeframe: (tf: string) => void;
     onRange: (preset: RangePreset) => void;
     onOpenChange?: (open: boolean) => void;
@@ -126,27 +133,26 @@ export class TimeframeDrawer {
     private readonly tfChips = new Map<string, HTMLButtonElement>();
     private readonly headings: Array<{ el: HTMLElement; text: MessageLike }> = [];
     private readonly rows: HTMLElement[] = [];
+    /** The recent timeframes' group, its pills rebuilt on every open. */
+    private readonly recent: { el: HTMLElement; row: HTMLElement };
+    private readonly custom: TimeframeCustom;
 
     constructor(private readonly opts: TimeframeDrawerOptions) {
         const doc = opts.host.ownerDocument;
         injectChromeStyles(STYLE_ID, CSS, doc);
-        this.drawer = new Drawer({ host: opts.host, onOpenChange: opts.onOpenChange });
+        this.drawer = new Drawer({
+            host: opts.host,
+            onOpenChange: (open) => {
+                if (!open) this.custom.reset();
+                opts.onOpenChange?.(open);
+            },
+        });
 
         const title = doc.createElement('div');
         title.className = 'tfd-title';
         this.headings.push({ el: title, text: TEXT.timeframes });
         this.drawer.body.appendChild(title);
 
-        const chipFor = (label: string, onClick: () => void): HTMLButtonElement => {
-            const chip = doc.createElement('button');
-            chip.className = 'tfd-chip';
-            chip.textContent = label;
-            chip.addEventListener('click', () => {
-                onClick();
-                this.drawer.hide();
-            });
-            return chip;
-        };
         const group = (heading: MessageLike): { el: HTMLElement; row: HTMLElement } => {
             const el = doc.createElement('div');
             el.className = 'tfd-group';
@@ -161,23 +167,40 @@ export class TimeframeDrawer {
             return { el, row };
         };
 
+        this.recent = group(TEXT.recent);
+
         // The presets, one row per unit (only the units that have a preset).
         for (const { id, title: heading } of TF_GROUPS) {
-            const members = opts.timeframes.filter((tf) => groupOf(tf) === id);
+            const members = opts.timeframes.filter((tf) => timeframeGroupOf(tf) === id);
             if (members.length === 0) continue;
             const { row } = group(heading);
             for (const tf of members) {
-                const chip = chipFor(timeframeLabel(tf, opts.i18n), () => opts.onTimeframe(tf));
+                const chip = this.chipFor(timeframeLabel(tf, opts.i18n), () => opts.onTimeframe(tf));
                 this.tfChips.set(tf, chip);
                 row.appendChild(chip);
             }
         }
 
+        // Any other timeframe.
+        this.custom = new TimeframeCustom({
+            doc,
+            i18n: opts.i18n ?? null,
+            onApply: (tf) => {
+                opts.onTimeframe(tf);
+                this.drawer.hide();
+            },
+            ...(opts.isAvailable ? { isAvailable: opts.isAvailable } : {}),
+        });
+        const { el: customGroup, row: customRow } = group(TEXT.custom);
+        customGroup.classList.add('tfd-custom');
+        customRow.replaceWith(this.custom.el);
+        this.rows.pop(); // not a scrolling strip
+
         // The date ranges close the sheet.
         if (opts.ranges.length > 0) {
             const { row } = group(TEXT.dateRange);
             for (const preset of opts.ranges) {
-                const chip = chipFor(rangeLabel(preset.id, opts.i18n), () => opts.onRange(preset));
+                const chip = this.chipFor(rangeLabel(preset.id, opts.i18n), () => opts.onRange(preset));
                 this.rangeChips.set(preset.id, chip);
                 row.appendChild(chip);
             }
@@ -191,11 +214,12 @@ export class TimeframeDrawer {
         for (const { el, text } of this.headings) el.textContent = textOf(i18n, text);
         for (const [id, chip] of this.rangeChips) chip.textContent = rangeLabel(id, i18n);
         for (const [tf, chip] of this.tfChips) chip.textContent = timeframeLabel(tf, i18n);
+        this.custom.relabel();
     }
 
     open(): void {
         this.relabel();
-        const tf = this.opts.currentTimeframe();
+        const tf = presetTimeframeOf(this.opts.currentTimeframe(), this.opts.timeframes);
         const range = this.opts.activeRange();
         const unavailable = new Set(this.opts.unavailableTimeframes?.() ?? []);
         for (const [id, chip] of this.rangeChips) {
@@ -207,6 +231,7 @@ export class TimeframeDrawer {
             else delete chip.dataset.active;
             chip.disabled = unavailable.has(id);
         }
+        this.renderRecents(range === null ? tf : null, unavailable);
         this.drawer.show();
         // A long row opens with its chosen pill in view (it may sit past the right edge).
         for (const row of this.rows) {
@@ -215,11 +240,37 @@ export class TimeframeDrawer {
         }
     }
 
+    private renderRecents(current: string | null, unavailable: ReadonlySet<string>): void {
+        const recents = this.opts.recentTimeframes?.() ?? [];
+        this.recent.el.style.display = recents.length === 0 ? 'none' : '';
+        this.recent.row.replaceChildren(
+            ...recents.map((tf) => {
+                const chip = this.chipFor(timeframeLabel(tf, this.opts.i18n), () => this.opts.onTimeframe(tf));
+                if (tf === current) chip.dataset.active = '1';
+                chip.disabled = unavailable.has(tf);
+                return chip;
+            }),
+        );
+    }
+
+    /** A pill that runs `onClick` and closes the sheet. */
+    private chipFor(label: string, onClick: () => void): HTMLButtonElement {
+        const chip = this.opts.host.ownerDocument.createElement('button');
+        chip.className = 'tfd-chip';
+        chip.textContent = label;
+        chip.addEventListener('click', () => {
+            onClick();
+            this.drawer.hide();
+        });
+        return chip;
+    }
+
     close(): void {
         this.drawer.hide();
     }
 
     destroy(): void {
+        this.custom.destroy();
         this.drawer.destroy();
     }
 }

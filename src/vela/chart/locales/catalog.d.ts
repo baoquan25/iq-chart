@@ -2757,6 +2757,13 @@ export interface CoreMessageCatalog {
     'widget.timeframeDrawer.group.seconds': string;
     'widget.timeframeDrawer.group.ticks': string;
     'widget.timeframeDrawer.timeframes': string;
+    'widget.timeframeMenu.apply': string;
+    'widget.timeframeMenu.count': string;
+    'widget.timeframeMenu.custom': string;
+    'widget.timeframeMenu.daysAndUp': string;
+    'widget.timeframeMenu.unit': string;
+    'widget.timeframeMenu.unit.months': string;
+    'widget.timeframeMenu.unit.weeks': string;
     'widget.timeframeQuick.example': string;
     'widget.timeframeQuick.invalid': string;
     'widget.timeframeQuick.title': string;

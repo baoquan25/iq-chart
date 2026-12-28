@@ -160,6 +160,8 @@ export interface WorkspaceState {
     favorites?: string[];
     /** Favorite timeframes (the topbar's quick-switch chips) — a SHARED preference. */
     timeframeFavorites?: string[];
+    /** Timeframes outside the presets the user applied, newest first — a SHARED preference. */
+    timeframeRecents?: string[];
     /** Favorite chart styles (the topbar's quick-switch icons) — a SHARED preference. */
     styleFavorites?: string[];
     /** Starred indicator-picker entries — a SHARED preference. */
@@ -243,6 +245,10 @@ export function sanitizeState(doc: unknown): WorkspaceState | null {
     if (Array.isArray(d.timeframeFavorites)) {
         const favs = d.timeframeFavorites.filter((f): f is string => typeof f === 'string');
         if (favs.length > 0) out.timeframeFavorites = favs;
+    }
+    if (Array.isArray(d.timeframeRecents)) {
+        const recents = d.timeframeRecents.filter((r): r is string => typeof r === 'string');
+        if (recents.length > 0) out.timeframeRecents = recents;
     }
     const bar = d.favoritesBar as { x?: unknown; y?: unknown } | undefined;
     if (bar && typeof bar.x === 'number' && typeof bar.y === 'number' && Number.isFinite(bar.x) && Number.isFinite(bar.y)) out.favoritesBar = { x: bar.x, y: bar.y };

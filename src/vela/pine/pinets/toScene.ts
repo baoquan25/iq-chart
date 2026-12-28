@@ -708,7 +708,8 @@ function markerShape(shape: string | undefined): DrawingLabel['style'] {
     }
 }
 
+/** Pine's default is `size.auto`: the marker follows the width of the bars. */
 function markerSize(size: string | undefined): DrawingLabel['size'] {
     const s = (size ?? '').toLowerCase();
-    return s === 'tiny' || s === 'small' || s === 'large' || s === 'huge' || s === 'normal' ? s : 'small';
+    return s === 'tiny' || s === 'small' || s === 'large' || s === 'huge' || s === 'normal' ? s : 'auto';
 }

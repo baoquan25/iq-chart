@@ -901,6 +901,9 @@ export class ChartCell {
         const providerHasTicks = providerInfo?.supportedTimeframes?.some((t) => isTickTimeframe(t)) === true;
         const siList = si?.timeframes?.list?.map((t) => chartTimeframeOf(t)).filter((t): t is string => t !== null);
         const siFinestMs = si?.timeframes?.finest !== undefined ? timeframeMs(si.timeframes.finest) : NaN;
+        // Without the symbol's own floor, the provider's: Binance serves nothing under a minute.
+        const providerFinestMs = Math.min(...(providerInfo?.supportedTimeframes ?? []).map(timeframeMs).filter(Number.isFinite));
+        const finestMs = Number.isFinite(siFinestMs) ? siFinestMs : providerFinestMs;
         const siHasTicks = si?.timeframes?.ticks === true || si?.['has_ticks'] === true;
 
         return async (tf) => {
@@ -927,7 +930,7 @@ export class ChartCell {
             }
             if (siList) return siList.includes(chartTimeframeOf(tf) ?? tf);
             const tfMs = timeframeMs(tf);
-            return !(Number.isFinite(siFinestMs) && Number.isFinite(tfMs) && tfMs < siFinestMs);
+            return !(Number.isFinite(finestMs) && Number.isFinite(tfMs) && tfMs < finestMs);
         };
     }
 

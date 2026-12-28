@@ -20,6 +20,7 @@ import { mapProps, applyProps } from './propsMeta';
 import { ensurePineTablePatch } from './tablePatch';
 import { ensurePineMarkerPatch } from './markerPatch';
 import { ensurePineHistoryPatch } from './historyPatch';
+import { ensurePineInfinityPatch } from './infinityPatch';
 import { ensurePineParamsPatch } from './paramsPatch';
 import { BAR_CLOSE_GRACE_MS, ensurePineStrategyPatch } from './strategyPatch';
 import { placeByTime, requestedTimeframe, requestStart, sourceStart, spreadOverChart, type TimeframeView } from './timeframe';
@@ -304,6 +305,7 @@ export async function runPineStatic(opts: {
     ensurePineMarkerPatch();
     ensurePineHistoryPatch();
     ensurePineParamsPatch();
+    ensurePineInfinityPatch();
     ensurePineStrategyPatch();
     ensurePineTimeLimitPatch();
     const klines = toKlines(bars, market.timeframe, market.symbolInfo, Date.now());
@@ -334,7 +336,7 @@ export async function runPineStatic(opts: {
 
     return {
         model: declarationExecuted(ctx) ? pineCtxToModel(ctx, instanceId, prepared, inputs, props ?? {}, opts.market, opts.bars[0]?.time, view) : null,
-        alerts: (ctx.alerts ?? []).map(mapAlert),
+        alerts: (ctx.alerts ?? []).map((a) => mapAlert(a, opts.market, ctx.marketData)),
         warnings: (ctx.warnings ?? []).map(mapWarning),
         reactsToViewport,
         ctx, // raw run context — engines derive read-only snapshots from it (never exposed live)
@@ -707,6 +709,7 @@ export function openLiveStream(opts: {
     ensurePineMarkerPatch();    
     ensurePineHistoryPatch();
     ensurePineParamsPatch();
+    ensurePineInfinityPatch();
     ensurePineStrategyPatch();
     ensurePineTimeLimitPatch();
     const ind = indicatorFor(opts.cache, opts.token.source, opts.prepared.inputs, opts.inputs, opts.props ?? {});
@@ -749,7 +752,7 @@ export function openLiveStream(opts: {
                 fail(err);
             }
         });
-        evt.on('alert', (a) => opts.onAlert?.(mapAlert(a as never)));
+        evt.on('alert', (a) => opts.onAlert?.(mapAlert(a as never, opts.market(), (lastCtx as PineCtx | null)?.marketData)));
         evt.on('warning', (w) => opts.onWarning?.(mapWarning(w as never)));
         evt.on('error', fail);
     };
@@ -826,8 +829,13 @@ function pineSyminfo(info: Record<string, unknown>): Record<string, unknown> {
 interface PineCtx {
     alerts?: RawAlert[];
     warnings?: RawWarning[];
+    /** The klines the script ran on (see {@link toKlines}). */
+    marketData?: RawKline[];
 }
+type RawKline = Partial<Record<string, number>>;
 interface RawAlert {
+    /** `alert` or `alertcondition`: the call it comes from. */
+    type?: string;
     id?: unknown;
     message?: unknown;
     title?: string;
@@ -847,10 +855,36 @@ function defaultsOf(inputs: PreparedScript['inputs']): Record<string, InputValue
     return out;
 }
 
-export function mapAlert(a: RawAlert): EngineAlert {
+/** A number in plain digits: a very low price must not read `5e-7`. */
+const plainNumber = (n: number | undefined): string | undefined => n?.toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: 20 });
+
+/**
+ * Fill in the `{{ticker}}`, `{{close}}`, … of an `alertcondition()` message. PineTS hands the
+ * message over as written: on TradingView it is the alert, not the script, that knows them.
+ * `bar` is the one the alert went off on. A placeholder without a value here stays as it is.
+ */
+function fillPlaceholders(message: string, market: ExecutionMarket, bar: RawKline | undefined): string {
+    const ticker = market.symbolInfo?.ticker;
+    const values: Partial<Record<string, string>> = {
+        ticker: typeof ticker === 'string' && ticker ? ticker : market.symbol.replace(/^[\w.]+:/, ''),
+        interval: market.timeframe,
+        open: plainNumber(bar?.open),
+        high: plainNumber(bar?.high),
+        low: plainNumber(bar?.low),
+        close: plainNumber(bar?.close),
+        volume: plainNumber(bar?.volume),
+        time: bar?.openTime === undefined ? undefined : new Date(bar.openTime).toISOString().replace('.000Z', 'Z'),
+    };
+    return message.replace(/\{\{(\w+)\}\}/g, (placeholder, name: string) => (Object.hasOwn(values, name) ? values[name] : undefined) ?? placeholder);
+}
+
+/** `market` is the chart's, `klines` the bars the script ran on. */
+export function mapAlert(a: RawAlert, market: ExecutionMarket, klines: readonly RawKline[] = []): EngineAlert {
+    const message = String(a.message ?? '');
     return {
         id: String(a.id ?? ''),
-        message: String(a.message ?? ''),
+        // Only `alertcondition()` has placeholders: the text of `alert()` is sent as the script built it.
+        message: a.type === 'alertcondition' ? fillPlaceholders(message, market, klines.find((k) => k.openTime === a.time)) : message,
         title: a.title,
         time: Number(a.time ?? 0),
         barIndex: Number(a.bar_index ?? 0),

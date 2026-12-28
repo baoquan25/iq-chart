@@ -80,6 +80,18 @@ function fontSizePx(size: BoxTextSize): number {
     return size === 'auto' ? 12 : namedFontSize(size);
 }
 
+/** Smallest half-width (px) of an `auto` point shape: below it the shapes can't be told apart. */
+const MIN_AUTO_SHAPE_R = 2.5;
+
+/**
+ * Half-width (px) of a point shape. An `auto` one is as wide as a bar's slot (`barSpacing` px),
+ * up to the size of a `small` one; a named size is fixed.
+ */
+function shapeRadius(size: BoxTextSize, barSpacing: number): number {
+    const r = Math.max(4, fontSizePx(size) * 0.6);
+    return size === 'auto' ? Math.min(r, Math.max(MIN_AUTO_SHAPE_R, barSpacing / 2)) : r;
+}
+
 /**
  * Whether any painted part of a line — anchor segment plus its `extend`
  * projection — crosses the visible bar window `[lo, hi]` (logical x). A vertical
@@ -491,6 +503,7 @@ export class DrawingSceneRenderer {
 
     // ── labels ───────────────────────────────────────────────────────────────
     private drawLabels(ctx: CanvasRenderingContext2D, W: number, H: number, xOf: (l: number) => number, yOf: (p: number) => number | null): void {
+        const barSpacing = Math.abs(xOf(1) - xOf(0));
         for (const lb of this.set.labels) {
             const px = xOf(this.logicalOf(lb.xloc, lb.x));
             if (px < -50 || px > W + 50) continue;
@@ -514,10 +527,11 @@ export class DrawingSceneRenderer {
             const fontPx = fontSizePx(lb.size);
 
             if (this.isPointShape(lb.style)) {
-                if (!lb.noFill) this.drawLabelShape(ctx, lb.style, px, py, fontPx, color);
+                const radius = shapeRadius(lb.size, barSpacing);
+                if (!lb.noFill) this.drawLabelShape(ctx, lb.style, px, py, radius, color);
                 if (lb.text) this.drawLabelText(ctx, lb, px, py + fontPx, fontPx);
                 if (lb.tooltip) {
-                    const r = Math.max(4, fontPx * 0.6) + 3;
+                    const r = radius + 3;
                     this.tipRegions.push({ left: px - r, top: py - r, right: px + r, bottom: py + r, text: lb.tooltip });
                 }
             } else if (lb.style === 'none' || lb.style === 'text_outline') {
@@ -584,8 +598,7 @@ export class DrawingSceneRenderer {
         for (let i = 0; i < lines.length; i += 1) ctx.fillText(lines[i]!, cx, startY + i * lineH);
     }
 
-    private drawLabelShape(ctx: CanvasRenderingContext2D, style: DrawingLabel['style'], cx: number, cy: number, fontPx: number, color: string): void {
-        const r = Math.max(4, fontPx * 0.6);
+    private drawLabelShape(ctx: CanvasRenderingContext2D, style: DrawingLabel['style'], cx: number, cy: number, r: number, color: string): void {
         ctx.fillStyle = color;
         ctx.strokeStyle = color;
         ctx.lineWidth = Math.max(1, r * 0.3);

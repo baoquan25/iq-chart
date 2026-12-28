@@ -35,6 +35,7 @@ import { PanelDock } from '../widget/panel-dock';
 import { SymbolPicker } from '../widget/symbol-picker';
 import { ComparePicker } from '../widget/compare-picker';
 import { IndicatorPicker } from '../widget/indicator-picker';
+import { presetTimeframeOf } from '../widget/timeframe';
 import { TimeframeQuick } from '../widget/timeframe-quick';
 import { ShortcutsHelp } from '../widget/shortcuts-help';
 import { QuickSearch } from '../widget/quick-search';
@@ -190,6 +191,8 @@ export interface WorkspaceEventMap extends Record<string, unknown> {
     'locale:changed': LocaleChangedEvent;
 }
 
+/** How many entered timeframes the timeframe panel keeps at hand. */
+const MAX_RECENT_TIMEFRAMES = 4;
 const DEFAULT_TIMEFRAMES = ['1', '5', '15', '30', '60', '240', 'D', 'W', 'M'];
 const GAP_PX = 2; // grid gap — the visible seam between cells (splitter strips center on it)
 const POOL_CAP = 16; // dormant slot states kept across layout shrinks
@@ -517,6 +520,8 @@ export class Workspace {
     private presetsBusy = false;
     /** Favorite timeframes — the shared topbar's quick-switch chips, one set for the grid. */
     private tfFavs: string[] = [];
+    /** Timeframes outside the presets the user applied, newest first. */
+    private tfRecents: string[] = [];
     private styleFavs: string[] = [];
     /** Starred indicator-picker entries. */
     private indicatorFavs: string[] = [];
@@ -720,6 +725,7 @@ export class Workspace {
         this.timezone = boot?.timezone ?? opts.timezone ?? 'Etc/UTC';
         if (boot?.favorites) this.favs = [...boot.favorites];
         if (boot?.timeframeFavorites) this.tfFavs = [...boot.timeframeFavorites];
+        if (boot?.timeframeRecents) this.tfRecents = [...boot.timeframeRecents];
         if (boot?.styleFavorites) this.styleFavs = [...boot.styleFavorites];
         if (boot?.indicatorFavorites) this.indicatorFavs = [...boot.indicatorFavorites];
         if (boot?.cursorFavorites) this.cursorFavs = [...boot.cursorFavorites];
@@ -868,6 +874,8 @@ export class Workspace {
             timeframe: '60',
             timeframes: this.resolvedTimeframes(),
             timeframeFavorites: this.tfFavs,
+            timeframeRecents: this.tfRecents,
+            isTimeframeAvailable: this.validateTimeframeSelection,
             styleFavorites: this.styleFavs,
             onStyleFavorite: (style, on) => this.setStyleFavorite(style, on),
             priceStyle: 'candles',
@@ -1705,6 +1713,7 @@ export class Workspace {
         if (this.activeId) state.activeCellId = this.activeId;
         if (this.favs.length > 0) state.favorites = [...this.favs];
         if (this.tfFavs.length > 0) state.timeframeFavorites = [...this.tfFavs];
+        if (this.tfRecents.length > 0) state.timeframeRecents = [...this.tfRecents];
         if (this.styleFavs.length > 0) state.styleFavorites = [...this.styleFavs];
         if (this.indicatorFavs.length > 0) state.indicatorFavorites = [...this.indicatorFavs];
         if (this.cursorFavs.length > 0) state.cursorFavorites = [...this.cursorFavs];
@@ -1758,6 +1767,10 @@ export class Workspace {
             this.tfFavs = [...st.timeframeFavorites];
             this.topbar.setTimeframeFavorites(this.tfFavs);
         }
+        if (st.timeframeRecents) {
+            this.tfRecents = [...st.timeframeRecents];
+            this.topbar.setTimeframeRecents(this.tfRecents);
+        }
         if (st.styleFavorites) {
             this.styleFavs = [...st.styleFavorites];
             this.topbar.setStyleFavorites(this.styleFavs);
@@ -1806,7 +1819,7 @@ export class Workspace {
                     const cell = this.cellsById.get(id);
                     if (!cell) continue;
                     cell.rehydrate(cs);
-                    if (st.timeframeFavorites) void cell.refreshTimeframeChoices();
+                    if (st.timeframeFavorites || st.timeframeRecents) void cell.refreshTimeframeChoices();
                     // The document's drawings are the ones of the market it names, in
                     // place as its switch starts: nothing to wait for, and no arrival to
                     // bring in line with the peers. A document that names no drawings
@@ -2645,7 +2658,7 @@ export class Workspace {
                 onMarketChanged: (id) => this.onCellMarketChanged(id),
                 onPriceStyleChanged: (id) => this.onCellPriceStyleChanged(id),
                 onPriceStyleShown: (id) => this.projectCellPriceStyle(id),
-                timeframes: () => [...new Set([...this.resolvedTimeframes(), ...this.tfFavs])],
+                timeframes: () => this.offeredTimeframes(),
                 onTimeframesShown: (id) => this.projectCellTimeframes(id),
                 onIndicatorsChanged: (id) => this.onCellIndicatorsChanged(id),
                 onHistoryLoaded: () => this.onCellHistoryLoaded(),
@@ -3610,6 +3623,11 @@ export class Workspace {
         return this.opts.timeframes ?? shellDefaults().timeframes ?? DEFAULT_TIMEFRAMES;
     }
 
+    /** Every timeframe the shell lists: the presets, the starred and the recently entered ones. */
+    private offeredTimeframes(): string[] {
+        return [...new Set([...this.resolvedTimeframes(), ...this.tfFavs, ...this.tfRecents])];
+    }
+
     /** Trigger ② — a cell's indicator ledger changed: count + picker only if active. */
     private onCellIndicatorsChanged(id: string): void {
         this.markStateDirty();
@@ -3626,13 +3644,20 @@ export class Workspace {
         const id = this.activeId;
         if (!id) return undefined;
         const cell = this.cellsById.get(id);
-        const available = await cell?.isTimeframeAvailable(tf);
+        const available = await cell?.isTimeframeAvailable(presetTimeframeOf(tf, this.resolvedTimeframes()));
         if (revision !== this.timeframeSelectionRevision || id !== this.activeId || cell !== this.cellsById.get(id)) return undefined;
         return available;
     };
 
     /** Timeframe changes routed from the pickers and shortcuts (chip state follows). */
-    private setActiveTimeframe(tf: string): void {
+    private setActiveTimeframe(choice: string): void {
+        const presets = this.resolvedTimeframes();
+        const tf = presetTimeframeOf(choice, presets);
+        if (!presets.includes(tf)) {
+            this.tfRecents = [tf, ...this.tfRecents.filter((r) => r !== tf)].slice(0, MAX_RECENT_TIMEFRAMES);
+            this.topbar.setTimeframeRecents(this.tfRecents);
+            this.markStateDirty();
+        }
         ++this.timeframeSelectionRevision;
         this.bottombar?.setActiveRange(null);
         this.active.setTimeframe(tf);
@@ -3748,6 +3773,8 @@ export class Workspace {
             currentTimeframe: () => this.active.timeframe,
             activeRange: () => this.active.activeRangeId,
             unavailableTimeframes: () => this.active.unavailableTimeframes(),
+            recentTimeframes: () => this.tfRecents,
+            isAvailable: this.validateTimeframeSelection,
             onTimeframe: (tf) => this.setActiveTimeframe(tf),
             onRange: (preset) => {
                 this.active.applyRange(preset);
@@ -4019,7 +4046,7 @@ export class Workspace {
             // The same gate as the topbar button, `/` and the mobile entry: no picker, no indicators here.
             indicators: () => (this.indicatorPicker ? this.active.libraryRows() : null),
             addIndicator: (index) => void this.active.addFromLibrary(index),
-            timeframes: () => [...new Set([...this.resolvedTimeframes(), ...this.tfFavs])],
+            timeframes: () => this.offeredTimeframes(),
             setTimeframe: (tf) => {
                 // The topbar's chips check the market first; so does this.
                 void this.validateTimeframeSelection(tf).then((ok) => {
