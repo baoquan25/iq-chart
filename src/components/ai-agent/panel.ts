@@ -22,10 +22,11 @@ function placeholderReply(): string {
   return "AI is not connected yet. This is only a preview of the chat.";
 }
 
-/** Header tối giản: tên ở trái, nút "chat mới" và nút đóng ở phải; tách khỏi khung chat bằng màu nền thay vì đường kẻ. */
+/** Header tối giản: tên ở trái, nút "chat mới" và nút đóng ở phải; đường kẻ dưới tách nó khỏi khung chat.
+ *  Cao 41px tính cả đường kẻ, bằng topbar, để hai đường kẻ nối thẳng nhau. */
 function createHeader(onNewChat: () => void, onClose: () => void) {
   const el = document.createElement("div");
-  Object.assign(el.style, { flex: "none", display: "flex", alignItems: "center", gap: "2px", height: "41px", padding: "0 8px 0 14px", background: `${t.surface.elev}` });
+  Object.assign(el.style, { flex: "none", display: "flex", alignItems: "center", gap: "2px", height: "41px", boxSizing: "border-box", padding: "0 8px 0 14px", borderBottom: `1px solid ${t.border}` });
 
   const name = document.createElement("span");
   name.textContent = TITLE;

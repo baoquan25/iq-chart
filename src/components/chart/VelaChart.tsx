@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import type { Workspace } from "@luxalgo/vela/workspace";
-import { resolvePineLibrary } from "@/vela/pine/pine-libs";
+import { resolvePineLibrary } from "@/vela/pine/libs";
 import { FONT_FAMILY } from "@/vela/chart/font";
 import { PINE_JS_SVG, VIEW_CODE_PATH } from "../shared/icons";
 import type { PineEditorHandle } from "../pine-editor/PineEditor";

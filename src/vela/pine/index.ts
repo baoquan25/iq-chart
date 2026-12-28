@@ -12,5 +12,5 @@ export type { PineLibraryResolver, PineLibraryImport } from './pinets/runtime';
 // `footprints` option): the shapes PineTS consumes, declared here so hosts type
 // against this package alone.
 export type { FootprintSource, FootprintBar, FootprintLevel, FootprintRange } from './pinets/footprints';
-export { PineWorkerEngine } from './pinets-worker/PineWorkerEngine';
-export type { PineWorkerOptions } from './pinets-worker/PineWorkerEngine';
+export { PineWorkerEngine } from './worker/PineWorkerEngine';
+export type { PineWorkerOptions } from './worker/PineWorkerEngine';

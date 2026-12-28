@@ -11,7 +11,7 @@ const nextConfig: NextConfig = {
         "./src/components/pine-editor/worker/no-inline-worker.ts",
     },
     rules: {
-      // Mã nguồn thư viện Pine trong src/vela/pine/pine-libs, import thành chuỗi.
+      // Mã nguồn thư viện Pine trong src/vela/pine/libs, import thành chuỗi.
       "*.pine": { type: "text" },
       // Icon của chart (src/vela/chart/icons): `*.svg?raw` import thành chuỗi.
       "*.svg": { condition: { query: "?raw" }, type: "text" },

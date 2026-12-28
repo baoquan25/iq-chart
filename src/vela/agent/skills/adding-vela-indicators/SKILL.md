@@ -36,7 +36,7 @@ The engine is in `src/vela/pine`, imported as `@luxalgo/vela-pinets`:
 ```ts
 import { Workspace } from '@luxalgo/vela/workspace';
 import { PineWorkerEngine } from '@luxalgo/vela-pinets';
-import { resolvePineLibrary } from '@/vela/pine/pine-libs';
+import { resolvePineLibrary } from '@/vela/pine/libs';
 
 // The path is the one from src/components/chart/: write it relative to your own file.
 const pine = () => new PineWorkerEngine({

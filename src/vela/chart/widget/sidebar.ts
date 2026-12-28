@@ -64,7 +64,7 @@ const CSS = css`@layer chrome {
 }
 /* The drawing toolbar's glyphs show about 22px on their longer side. The built-in icons fill
    their box less, so they take a bigger one to show as large. */
-.sidebar-btn[data-id='objects'] { font-size: 32.4px; }
+.sidebar-btn[data-id='objects'] { font-size: 32px; }
 .sidebar-btn[data-id='${SIDEBAR_ALERTS}'] { font-size: 35.2px; }
 /* A 1.2px line on screen, like the topbar's, whatever grid the icon is drawn on. */
 .sidebar-btn svg * { vector-effect: non-scaling-stroke; }
